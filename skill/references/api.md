@@ -6,10 +6,10 @@
 - API：`https://open-skill-api.steponeai.com`
 - Header：`X-API-Key: $STEPONEAI_API_KEY`
 - API 兼容协议：`X-Skill-Version: 1.0.0`
-- 客户端版本：`X-Client-Version: 1.0.16`
+- 客户端版本：`X-Client-Version: 1.0.17`
 - 渠道归因：`X-Client-Platform`，可选 `X-Campaign`
 
-Skill、ClawHub 包和 User-Agent 统一为 `1.0.16`。服务端兼容协议仍是独立的 `1.0.0`，通过
+Skill、ClawHub 包和 User-Agent 统一为 `1.0.17`。服务端兼容协议仍是独立的 `1.0.0`，通过
 `X-Skill-Version` 传递；`X-Client-Version` 用于诊断和渠道统计。
 
 ## 发起外呼
@@ -74,6 +74,16 @@ Skill、ClawHub 包和 User-Agent 统一为 `1.0.16`。服务端兼容协议仍�
 CLI 使用 `--prompt-file` 读取提示词，避免把完整提示词留在 shell 历史。列表和创建响应不会返回
 完整角色提示词或账号 ID，只返回选择智能体所需的 ID 和配置摘要。
 
+## 号码白名单
+
+个人账号只能拨打注册手机号和已验证的白名单号码（企业认证账号不受限）。添加需要号码主人收到短信验证码：
+
+- `GET /api/v1/callinfo/whitelist`：列出已验证的白名单号码，返回 `max`（上限 20）与 `items`。
+- `POST /api/v1/callinfo/whitelist/send-code`，Body：`{"phone":"13800138000"}`：向该号码发送验证码。
+  每个 API Key 每天最多 50 次，同一号码 60 秒内不可重复发送；响应含当日剩余次数 `daily_remaining`。
+- `POST /api/v1/callinfo/whitelist/verify`，Body：`{"phone":"13800138000","code":"123456"}`：
+  提交验证码，通过后加入白名单。自上次发送起错误 5 次后需重新发送验证码。
+
 ## 查询与实时流
 
 - `POST /api/v1/callinfo/search_callinfo`，Body：`{"call_id":"..."}`。
@@ -99,3 +109,6 @@ CLI 使用 `--prompt-file` 读取提示词，避免把完整提示词留在 shel
 - `./stepone.sh doctor`：检查客户端版本、API 地址、服务版本、Key 是否配置和余额；不输出 Key。
 - `./stepone.sh agents`：列出当前账号的智能体和 ID。
 - `./stepone.sh agent-create --name ... --prompt-file ... --greeting ...`：创建智能体。
+- `./stepone.sh whitelist`：列出已验证的白名单号码。
+- `./stepone.sh whitelist-send PHONE --confirm`：给号码发送验证码（真实短信，需 `--confirm`）。
+- `./stepone.sh whitelist-verify PHONE CODE`：提交号码主人收到的验证码，完成添加。
