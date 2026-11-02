@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-SKILL_VERSION = "1.0.16"
+SKILL_VERSION = "1.0.17"
 API_PROTOCOL_VERSION = "1.0.0"
 DEFAULT_API_BASE = "https://open-skill-api.steponeai.com"
 DEFAULT_TIMEOUT = 30.0
@@ -25,6 +25,7 @@ CHINA_MOBILE_RE = re.compile(r"^1[3-9][0-9]{9}$")
 IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 ATTRIBUTION_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 API_KEY_RE = re.compile(r"^[A-Za-z0-9._-]{8,256}$")
+SMS_CODE_RE = re.compile(r"^[0-9]{4,8}$")
 TERMINAL_STATUSES = {
     "completed",
     "complete",
@@ -237,6 +238,13 @@ def validate_phone(value: str) -> str:
     return normalized
 
 
+def validate_sms_code(value: str) -> str:
+    stripped = value.strip()
+    if not SMS_CODE_RE.fullmatch(stripped):
+        raise argparse.ArgumentTypeError("verification code must be 4-8 digits")
+    return stripped
+
+
 def validate_idempotency_key(value: str) -> str:
     if not IDEMPOTENCY_KEY_RE.fullmatch(value):
         raise argparse.ArgumentTypeError(
@@ -426,6 +434,31 @@ def command_agent_create(args: argparse.Namespace) -> None:
     )
 
 
+def command_whitelist(_: argparse.Namespace) -> None:
+    render_json(request("GET", "/api/v1/callinfo/whitelist"))
+
+
+def command_whitelist_send(args: argparse.Namespace) -> None:
+    if not args.confirm:
+        raise ClientError(
+            "real SMS blocked: confirm with the user that the number owner expects a "
+            "verification code, then pass --confirm"
+        )
+    render_json(
+        request("POST", "/api/v1/callinfo/whitelist/send-code", {"phone": args.phone})
+    )
+
+
+def command_whitelist_verify(args: argparse.Namespace) -> None:
+    render_json(
+        request(
+            "POST",
+            "/api/v1/callinfo/whitelist/verify",
+            {"phone": args.phone, "code": args.code},
+        )
+    )
+
+
 def iter_sse_lines(response: Any) -> Iterable[str]:
     for raw_line in response:
         yield raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
@@ -548,6 +581,9 @@ def build_parser() -> argparse.ArgumentParser:
     --greeting '您好，我是 AI 助手。' --model-engine stepone-mini --voice-id v0001
   ./stepone.sh call 13800138000 --agent-id 123 --confirm
   ./stepone.sh call 13800138000 '提醒明天下午三点开会' --confirm
+  ./stepone.sh whitelist
+  ./stepone.sh whitelist-send 13800138000 --confirm
+  ./stepone.sh whitelist-verify 13800138000 123456
 """,
     )
     parser.add_argument("--client-version", action="version", version=SKILL_VERSION)
@@ -593,6 +629,23 @@ def build_parser() -> argparse.ArgumentParser:
     agent_create.add_argument("--tool", dest="tools", action="append")
     agent_create.add_argument("--disable-interruptions", action="store_true")
     agent_create.set_defaults(func=command_agent_create)
+
+    whitelist = subparsers.add_parser("whitelist", help="list verified whitelist numbers")
+    whitelist.set_defaults(func=command_whitelist)
+
+    whitelist_send = subparsers.add_parser(
+        "whitelist-send", help="send a verification SMS to a number to be whitelisted"
+    )
+    whitelist_send.add_argument("phone", type=validate_phone)
+    whitelist_send.add_argument("--confirm", action="store_true")
+    whitelist_send.set_defaults(func=command_whitelist_send)
+
+    whitelist_verify = subparsers.add_parser(
+        "whitelist-verify", help="submit the received code to add the number to the whitelist"
+    )
+    whitelist_verify.add_argument("phone", type=validate_phone)
+    whitelist_verify.add_argument("code", type=validate_sms_code)
+    whitelist_verify.set_defaults(func=command_whitelist_verify)
 
     stream = subparsers.add_parser("stream", help="stream live transcript events")
     stream.add_argument("call_id", type=validate_call_id)

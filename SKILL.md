@@ -129,11 +129,26 @@ export STEPONEAI_CLIENT_PLATFORM="clawhub"
 ./stepone.sh engines
 ./stepone.sh voices
 ./stepone.sh agents
+./stepone.sh whitelist
 ./stepone.sh version
 ```
 
 通话记录可能延迟生成。实时流中的 `assistant` 是 AI 发言，`user` 是电话对方发言；
 `[DONE]` 表示结束，`[TIMEOUT]` 表示未及时接通。
+
+## 添加可拨打号码（白名单）
+
+个人账号只能拨打注册手机号和已验证的白名单号码。拨打其它号码前先添加白名单：
+
+```bash
+./stepone.sh whitelist
+./stepone.sh whitelist-send 13800138000 --confirm
+./stepone.sh whitelist-verify 13800138000 123456
+```
+
+`whitelist-send` 会给对方发送真实短信，只在用户确认号码主人知情并会转告验证码时加 `--confirm`。
+验证码必须由号码主人提供，不得猜测或反复尝试；错误 5 次后需重新发送。每个 API Key 每天最多发送
+50 次验证码，同一号码 60 秒内不可重复发送。
 
 ## 配置国内呼入
 

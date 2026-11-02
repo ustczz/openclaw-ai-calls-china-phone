@@ -20,8 +20,8 @@ env:
   SKILL_PATH: skill
   SKILL_SLUG: ai-calls-china-phone
   SKILL_NAME: ClawCall · AI 外呼、智能外呼与电话机器人
-  SKILL_VERSION: 1.0.16
-  SKILL_CHANGELOG: 新增智能体列表、创建与按 ID 呼叫；agent_id 优先使用已保存配置，并补齐 stepone.sh 示例。
+  SKILL_VERSION: 1.0.17
+  SKILL_CHANGELOG: 新增号码白名单查询、发送验证码与提交验证码命令；发送短信需 --confirm，每个 API Key 每日 50 次。
   SKILL_CATEGORIES: communication,automation
   SKILL_TOPICS: AI外呼,智能外呼,机器人外呼,AI电话,电话机器人
 

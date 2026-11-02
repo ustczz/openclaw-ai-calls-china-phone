@@ -72,7 +72,7 @@ class ApiConfigurationTests(unittest.TestCase):
         self.assertEqual(request.full_url, "https://domestic.example/status")
         self.assertEqual(headers["x-api-key"], "test-key")
         self.assertEqual(headers["x-skill-version"], "1.0.0")
-        self.assertEqual(headers["x-client-version"], "1.0.16")
+        self.assertEqual(headers["x-client-version"], "1.0.17")
         self.assertEqual(headers["x-client-platform"], "workbuddy")
         self.assertEqual(headers["x-campaign"], "launch-v2")
 
@@ -318,6 +318,56 @@ class SafetyTests(unittest.TestCase):
         request.assert_not_called()
         self.assertIn("five trial calls", output.getvalue())
 
+
+
+class WhitelistCommandTests(unittest.TestCase):
+    def test_list_uses_authenticated_endpoint(self):
+        with mock.patch.object(
+            CLIENT, "request", return_value={"success": True, "data": {"items": []}}
+        ) as request, contextlib.redirect_stdout(io.StringIO()):
+            CLIENT.command_whitelist(argparse.Namespace())
+        request.assert_called_once_with("GET", "/api/v1/callinfo/whitelist")
+
+    def test_send_requires_confirmation_before_network(self):
+        args = types.SimpleNamespace(phone="13800138000", confirm=False)
+        with mock.patch.object(CLIENT, "request") as request, self.assertRaisesRegex(
+            CLIENT.ClientError, "--confirm"
+        ):
+            CLIENT.command_whitelist_send(args)
+        request.assert_not_called()
+
+    def test_confirmed_send_posts_normalized_phone(self):
+        args = CLIENT.build_parser().parse_args(["whitelist-send", "+8613800138000", "--confirm"])
+        with mock.patch.object(
+            CLIENT, "request", return_value={"success": True, "daily_remaining": 49}
+        ) as request, contextlib.redirect_stdout(io.StringIO()):
+            args.func(args)
+        request.assert_called_once_with(
+            "POST", "/api/v1/callinfo/whitelist/send-code", {"phone": "13800138000"}
+        )
+
+    def test_verify_posts_phone_and_code(self):
+        args = CLIENT.build_parser().parse_args(["whitelist-verify", "13800138000", " 123456 "])
+        with mock.patch.object(
+            CLIENT, "request", return_value={"success": True}
+        ) as request, contextlib.redirect_stdout(io.StringIO()):
+            args.func(args)
+        request.assert_called_once_with(
+            "POST",
+            "/api/v1/callinfo/whitelist/verify",
+            {"phone": "13800138000", "code": "123456"},
+        )
+
+    def test_invalid_phone_and_code_are_rejected_by_parser(self):
+        parser = CLIENT.build_parser()
+        for argv in (
+            ["whitelist-send", "02139630568", "--confirm"],
+            ["whitelist-verify", "13800138000", "12a4"],
+            ["whitelist-verify", "13800138000", "123"],
+        ):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    parser.parse_args(argv)
 
 class PackageLayoutTests(unittest.TestCase):
     def test_clawhub_bundle_matches_repository_entrypoints(self):
